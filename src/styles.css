@@ -166,6 +166,8 @@ legend { margin-bottom: 14px; font-size: .9rem; font-weight: 650; }
   color: var(--ink);
   background: white;
 }
+.benchmark-options { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+.benchmark-options summary { cursor: pointer; color: var(--ink); font-size: .86rem; font-weight: 650; }
 
 #run-status { color: var(--muted); font-size: .94rem; line-height: 1.5; }
 .run-summary { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }
@@ -198,6 +200,19 @@ legend { margin-bottom: 14px; font-size: .9rem; font-weight: 650; }
 .comparison figcaption { margin-top: 6px; color: var(--muted); font-size: .75rem; }
 .evidence { margin: 12px 0; padding: 12px; border-radius: 7px; background: #f4f3ef; font-size: .82rem; line-height: 1.5; }
 .evidence ul { margin: 8px 0 0; padding-left: 20px; }
+.review-controls { margin: 0 0 18px; padding: 14px; border-radius: 7px; background: #f4f3ef; }
+.review-controls label, .calibration-form label { display: grid; gap: 7px; color: #4b514d; font-size: .82rem; font-weight: 600; }
+.review-controls input, .calibration-form input, .calibration-form select {
+  min-height: 38px; border: 1px solid #d5d6d0; border-radius: 6px; padding: 7px 9px;
+  color: var(--ink); background: white;
+}
+.calibration-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 14px 0; }
+.calibration-form .actions { grid-column: 1 / -1; }
+.blind-review { margin: 0 0 18px; padding: 16px; border: 1px solid var(--line); border-radius: 9px; background: #faf9f6; }
+.blind-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 12px 0; }
+.blind-pair figure { margin: 0; }
+.blind-pair img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: contain; background: #efeee9; border-radius: 6px; }
+.blind-pair figcaption { margin-top: 6px; color: var(--muted); font-size: .75rem; }
 .review-confirm { display: flex; gap: 8px; align-items: start; margin: 12px 0; color: #674d22; font-size: .82rem; line-height: 1.45; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
@@ -215,6 +230,7 @@ footer { width: min(1120px, calc(100% - 40px)); margin: 30px auto 50px; color: v
   .intro { padding: 44px 0 28px; }
   .panel { padding: 19px; }
   .form-grid { grid-template-columns: 1fr; }
+  .calibration-form, .blind-pair { grid-template-columns: 1fr; }
   .section-heading { margin-bottom: 16px; }
   .upload-row { align-items: stretch; flex-direction: column; }
   .file-picker, .upload-row .button { text-align: center; }

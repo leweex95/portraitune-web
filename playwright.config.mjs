@@ -2,7 +2,7 @@ import { defineConfig } from "@playwright/test";
 import { resolve } from "node:path";
 
 const coreDirectory = resolve(
-  process.env.PORTRAITUNE_CORE_DIR || "../portraitune-m2-core",
+  process.env.PORTRAITUNE_CORE_DIR || "../portraitune-m3-core",
 );
 
 export default defineConfig({

@@ -99,6 +99,27 @@
                 </select>
               </label>
             </div>
+            <details class="benchmark-options">
+              <summary>Run against an immutable benchmark</summary>
+              <p class="hint">
+                Use only a reviewed private manifest. Benchmark generations bypass
+                cached executions and reuse the pinned editing instructions.
+              </p>
+              <div class="form-grid">
+                <label>
+                  Benchmark ID
+                  <input id="benchmark-id" maxlength="100" autocomplete="off">
+                </label>
+                <label>
+                  Manifest version
+                  <input id="benchmark-version" type="number" min="1" step="1">
+                </label>
+                <label>
+                  Configuration ID
+                  <input id="configuration-id" maxlength="100" autocomplete="off">
+                </label>
+              </div>
+            </details>
           </fieldset>
           <p class="notice notice-caution">
             Provider calls remain blocked unless the core has explicit paid-inference
@@ -129,6 +150,39 @@
             <h2 id="candidate-title">Candidate review</h2>
           </div>
         </div>
+        <div id="human-review-controls" class="review-controls" hidden>
+          <label>
+            Reviewer code (local, pseudonymous)
+            <input id="reviewer-id" maxlength="100" autocomplete="off">
+          </label>
+          <p class="hint">
+            These labels are saved as human judgments with benchmark provenance.
+            Automated ratings stay hidden until independent labels are saved.
+            Empty or uncertain evidence never counts as a pass.
+          </p>
+          <p id="reviewer-status" class="hint" role="status"></p>
+        </div>
+        <section id="blind-review" class="blind-review" aria-labelledby="blind-title" hidden>
+          <h3 id="blind-title">Blinded comparison</h3>
+          <p>Choose the better image without source or candidate labels.</p>
+          <div class="blind-pair">
+            <figure>
+              <img id="blind-left-image" alt="Blinded image on the left">
+              <figcaption>LEFT</figcaption>
+            </figure>
+            <figure>
+              <img id="blind-right-image" alt="Blinded image on the right">
+              <figcaption>RIGHT</figcaption>
+            </figure>
+          </div>
+          <div class="actions">
+            <button type="button" class="button" data-blind-winner="left">Prefer left</button>
+            <button type="button" class="button" data-blind-winner="right">Prefer right</button>
+            <button type="button" class="button" data-blind-winner="tie">Tie</button>
+            <button type="button" class="button" data-blind-winner="uncertain">Uncertain</button>
+          </div>
+          <p id="blind-status" role="status"></p>
+        </section>
         <div id="candidate-list" class="candidate-list" aria-live="polite"></div>
       </section>
 

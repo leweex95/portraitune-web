@@ -30,7 +30,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: leweex95/portraitune
-          ref: 42f08726fb405d0f3de5435e3639b8778948af15
+          ref: 887d12bb4bde374f6d2dfee42bd2f7943f650af0
           path: core
           persist-credentials: false
 

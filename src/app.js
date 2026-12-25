@@ -1,8 +1,17 @@
 const API_BASE = document.querySelector('meta[name="portraitune-api"]').content;
-const state = { photos: [], run: null, busy: false };
+const state = {
+  photos: [],
+  run: null,
+  busy: false,
+  blindReviewedCandidates: new Set(),
+  blindTask: null,
+  labeledCandidates: new Set(),
+  reviewerStatusLoading: false,
+};
 
 const byId = (id) => document.getElementById(id);
 const announcements = byId("announcements");
+const reviewKey = (candidateId, reviewerId) => JSON.stringify([candidateId, reviewerId]);
 
 function announce(message) {
   announcements.textContent = message;
@@ -142,7 +151,175 @@ function candidatePill(candidate) {
   return pill;
 }
 
+function addSelect(form, caption, name, values) {
+  const label = document.createElement("label");
+  label.append(document.createTextNode(caption));
+  const select = document.createElement("select");
+  select.name = name;
+  select.required = true;
+  for (const [value, text] of values) {
+    const option = document.createElement("option");
+    option.value = value;
+    option.textContent = text;
+    select.append(option);
+  }
+  label.append(select);
+  form.append(label);
+}
+
+function renderCalibrationForm(candidate) {
+  const form = document.createElement("form");
+  form.className = "calibration-form";
+  form.dataset.calibrationCandidate = candidate.candidate_id;
+  form.append(createText("h4", "", "Human calibration labels"));
+  addSelect(form, "Identity preservation", "identity_preservation", [
+    ["preserved", "Preserved"], ["not_preserved", "Not preserved"], ["uncertain", "Uncertain"],
+  ]);
+  addSelect(form, "Authenticity", "authenticity", [
+    ["authentic", "Authentic"], ["misleading", "Misleading"], ["uncertain", "Uncertain"],
+  ]);
+  addSelect(form, "Visual quality (1–5)", "visual_quality", [
+    ["1", "1 — very poor"], ["2", "2 — poor"], ["3", "3 — acceptable"],
+    ["4", "4 — good"], ["5", "5 — excellent"],
+  ]);
+  addSelect(form, "Visible artifact", "visual_artifact_present", [
+    ["false", "No visible artifact"], ["true", "Artifact present"],
+  ]);
+  addSelect(form, "Instruction adherence", "instruction_adherence", [
+    ["pass", "Pass"], ["fail", "Fail"], ["uncertain", "Uncertain"],
+  ]);
+  const actions = document.createElement("div");
+  actions.className = "actions";
+  const submit = createText("button", "button button-primary", "Save human labels");
+  submit.type = "submit";
+  const status = createText("p", "review-label-status", "");
+  status.setAttribute("role", "status");
+  actions.append(submit);
+  form.append(actions, status);
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    saveHumanJudgment(form, candidate, status, submit).catch((error) => {
+      status.textContent = error.message;
+    });
+  });
+  return form;
+}
+
+async function saveHumanJudgment(form, candidate, status, submit) {
+  const reviewerId = byId("reviewer-id").value.trim();
+  if (!reviewerId) {
+    status.textContent = "Enter a reviewer code before saving labels.";
+    return;
+  }
+  const values = new FormData(form);
+  submit.disabled = true;
+  try {
+    await api("/evaluation/judgments", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        schema_version: "1.0",
+        candidate_id: candidate.candidate_id,
+        reviewer_id: reviewerId,
+        identity_preservation: values.get("identity_preservation"),
+        authenticity: values.get("authenticity"),
+        visual_quality: Number(values.get("visual_quality")),
+        visual_artifact_present: values.get("visual_artifact_present") === "true",
+        instruction_adherence: values.get("instruction_adherence"),
+      }),
+    });
+    state.labeledCandidates.add(reviewKey(candidate.candidate_id, reviewerId));
+    status.textContent = "Saved as a human judgment with the immutable manifest hash.";
+    announce("Human calibration labels saved in the core.");
+    renderCandidates();
+  } catch (error) {
+    submit.disabled = false;
+    throw error;
+  }
+}
+
+async function startBlindReview(candidateId) {
+  if (state.blindTask) return;
+  const reviewerId = byId("reviewer-id").value.trim();
+  if (!reviewerId) {
+    byId("run-status").textContent = "Enter a reviewer code before starting a blind comparison.";
+    return;
+  }
+  byId("blind-review").querySelectorAll("[data-blind-winner]").forEach((button) => {
+    button.disabled = false;
+  });
+  state.blindTask = { candidateId, reviewerId, pairId: null };
+  byId("blind-review").hidden = false;
+  byId("blind-status").textContent = "Creating a randomized, opaque comparison…";
+  renderCandidates();
+  try {
+    const task = await api("/evaluation/blind-pairs", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        schema_version: "1.0",
+        candidate_id: candidateId,
+        reviewer_id: reviewerId,
+      }),
+    });
+    state.blindTask.pairId = task.pair_id;
+    const coreOrigin = new URL(API_BASE).origin;
+    byId("blind-left-image").src = `${coreOrigin}${task.left_image_url}`;
+    byId("blind-right-image").src = `${coreOrigin}${task.right_image_url}`;
+    byId("blind-status").textContent = "Choose a preference; side placement was randomized by the core.";
+  } catch (error) {
+    state.blindTask = null;
+    byId("blind-review").hidden = true;
+    renderCandidates();
+    byId("run-status").textContent = error.message;
+  }
+}
+
+async function submitBlindPreference(winner) {
+  if (!state.blindTask?.pairId) return;
+  const { pairId, reviewerId, candidateId } = state.blindTask;
+  const buttons = [...byId("blind-review").querySelectorAll("[data-blind-winner]")];
+  buttons.forEach((button) => { button.disabled = true; });
+  try {
+    await api(`/evaluation/blind-pairs/${encodeURIComponent(pairId)}/judgment`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ schema_version: "1.0", reviewer_id: reviewerId, winner }),
+    });
+    state.blindReviewedCandidates.add(reviewKey(candidateId, reviewerId));
+    state.blindTask = null;
+    byId("blind-review").hidden = true;
+    byId("blind-left-image").removeAttribute("src");
+    byId("blind-right-image").removeAttribute("src");
+    renderCandidates();
+    announce("Blinded human preference saved in the core.");
+  } catch (error) {
+    byId("blind-status").textContent = error.message;
+    buttons.forEach((button) => { button.disabled = false; });
+  }
+}
+
 function renderCandidate(candidate, index) {
+  const benchmarkReview = Boolean(state.run?.request?.benchmark_id);
+  const reviewerId = byId("reviewer-id").value.trim();
+  const key = reviewKey(candidate.candidate_id, reviewerId);
+  const blindReviewed = state.blindReviewedCandidates.has(key);
+  const humanLabeled = state.labeledCandidates.has(key);
+  const independentLabelsPending = benchmarkReview && !humanLabeled;
+  if (benchmarkReview && !blindReviewed) {
+    const pending = document.createElement("article");
+    pending.className = "candidate-card";
+    pending.append(
+      createText("h3", "", "Blinded preference review"),
+      createText("p", "meta", "Source, candidate, prompt, and provenance details stay hidden until you submit."),
+    );
+    const start = createText("button", "button button-primary", "Start blinded comparison");
+    start.type = "button";
+    start.dataset.blindCandidate = candidate.candidate_id;
+    start.disabled = state.reviewerStatusLoading;
+    pending.append(start);
+    return pending;
+  }
   const source = state.photos.find((photo) => photo.artifact_id === candidate.source_artifact_id);
   const card = document.createElement("article");
   card.className = "candidate-card";
@@ -152,8 +329,18 @@ function renderCandidate(candidate, index) {
   heading.className = "candidate-title-row";
   const title = document.createElement("div");
   title.append(
-    createText("h3", "", `Photo ${state.photos.indexOf(source) + 1 || index + 1} · variant ${candidate.variant}`),
-    createText("p", "meta", `${candidate.method} · ${candidate.recommended ? "blind comparison favored the candidate" : "not recommended without review"}`),
+    createText(
+      "h3", "",
+      independentLabelsPending
+        ? `Benchmark sample ${index + 1} · independent human review`
+        : `Photo ${state.photos.indexOf(source) + 1 || index + 1} · variant ${candidate.variant}`,
+    ),
+    createText(
+      "p", "meta",
+      independentLabelsPending
+        ? "Automated assessments are hidden until you save your independent labels."
+        : `${candidate.method} · ${candidate.recommended ? "blind comparison favored the candidate" : "not recommended without review"}`,
+    ),
   );
   heading.append(title, candidatePill(candidate));
   card.append(heading);
@@ -174,29 +361,44 @@ function renderCandidate(candidate, index) {
   }
   card.append(comparison);
 
-  const evidence = document.createElement("div");
-  evidence.className = "evidence";
-  const local = candidate.local_identity;
-  const score = local.similarity == null ? "unavailable" : local.similarity.toFixed(3);
-  evidence.append(createText(
-    "p", "",
-    `Identity evidence: ${local.status} · similarity ${score} · provisional threshold ${local.threshold.toFixed(3)}.`,
-  ));
-  evidence.append(createText(
-    "p", "",
-    `Independent assessment: ${candidate.identity.verdict}; face, features, proportions, and apparent age are separately checked.`,
-  ));
-  evidence.append(createText(
-    "p", "",
-    `Quality: ${candidate.quality.realism}; artifacts ${candidate.quality.artifact_severity}; authenticity ${candidate.quality.authenticity}.`,
-  ));
-  const warnings = [...candidate.warnings, ...candidate.rejection_reasons];
-  if (warnings.length) {
-    const list = document.createElement("ul");
-    for (const warning of warnings) list.append(createText("li", "", warning.replaceAll("_", " ")));
-    evidence.append(list);
+  if (!independentLabelsPending || candidate.status === "manual_review") {
+    const evidence = document.createElement("div");
+    evidence.className = "evidence";
+    if (!independentLabelsPending) {
+      const local = candidate.local_identity;
+      const score = local.similarity == null ? "unavailable" : local.similarity.toFixed(3);
+      evidence.append(createText(
+        "p", "",
+        `Identity evidence: ${local.status} · similarity ${score} · provisional threshold ${local.threshold.toFixed(3)}.`,
+      ));
+      evidence.append(createText(
+        "p", "",
+        `Independent assessment: ${candidate.identity.verdict}; face, features, proportions, and apparent age are separately checked.`,
+      ));
+      evidence.append(createText(
+        "p", "",
+        `Quality: ${candidate.quality.realism}; artifacts ${candidate.quality.artifact_severity}; authenticity ${candidate.quality.authenticity}.`,
+      ));
+    } else {
+      evidence.append(createText(
+        "p", "notice notice-caution",
+        "Mandatory safety review is required before this candidate can be accepted.",
+      ));
+    }
+    const warnings = [...candidate.warnings, ...candidate.rejection_reasons];
+    if (warnings.length) {
+      const list = document.createElement("ul");
+      for (const warning of warnings) list.append(createText("li", "", warning.replaceAll("_", " ")));
+      evidence.append(list);
+    }
+    card.append(evidence);
   }
-  card.append(evidence);
+
+  if (independentLabelsPending) {
+    card.append(renderCalibrationForm(candidate));
+  } else if (benchmarkReview && humanLabeled) {
+    card.append(createText("p", "hint", "Human calibration judgment saved in the core."));
+  }
 
   if (candidate.status === "manual_review") {
     const label = document.createElement("label");
@@ -232,6 +434,10 @@ function renderCandidate(candidate, index) {
 function renderCandidates() {
   const list = byId("candidate-list");
   list.replaceChildren();
+  const isBenchmark = Boolean(state.run?.request?.benchmark_id);
+  byId("human-review-controls").hidden = !isBenchmark || Boolean(state.blindTask);
+  list.hidden = Boolean(state.blindTask);
+  if (state.blindTask) return;
   if (!state.run?.candidates?.length) {
     list.append(createText("p", "empty", "No edited candidates. Originals remain available in the inventory and portfolio."));
     return;
@@ -288,6 +494,11 @@ function renderPortfolio() {
 }
 
 function renderRun(run) {
+  if (state.run?.run_id !== run.run_id) {
+    state.blindReviewedCandidates = new Set();
+    state.labeledCandidates = new Set();
+    state.reviewerStatusLoading = false;
+  }
   state.run = run;
   renderRunStatus(run);
   renderCandidates();
@@ -298,6 +509,38 @@ async function getRun(runId) {
   const run = await api(`/optimizations/${encodeURIComponent(runId)}`);
   renderRun(run);
   return run;
+}
+
+async function loadReviewerStatus() {
+  const reviewerId = byId("reviewer-id").value.trim();
+  if (!reviewerId || !state.run?.request?.benchmark_id) return;
+  state.reviewerStatusLoading = true;
+  byId("reviewer-status").textContent = "Checking this reviewer’s saved labels…";
+  renderCandidates();
+  try {
+    const status = await api("/evaluation/review-status", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ schema_version: "1.0", reviewer_id: reviewerId }),
+    });
+    if (byId("reviewer-id").value.trim() !== reviewerId) return;
+    for (const candidateId of status.human_judged_candidate_ids) {
+      state.labeledCandidates.add(reviewKey(candidateId, reviewerId));
+    }
+    for (const candidateId of status.blind_preferred_candidate_ids) {
+      state.blindReviewedCandidates.add(reviewKey(candidateId, reviewerId));
+    }
+    byId("reviewer-status").textContent = "Saved review status loaded for this reviewer.";
+  } catch (error) {
+    if (byId("reviewer-id").value.trim() === reviewerId) {
+      byId("reviewer-status").textContent = `Could not load saved review status: ${error.message}`;
+    }
+  } finally {
+    if (byId("reviewer-id").value.trim() === reviewerId) {
+      state.reviewerStatusLoading = false;
+      renderCandidates();
+    }
+  }
 }
 
 async function startOptimization(event) {
@@ -311,6 +554,14 @@ async function startOptimization(event) {
   const evaluatorProvider = byId("evaluation-provider").value;
   const model = byId("generation-model").value.trim();
   const evaluatorModel = byId("evaluation-model").value.trim();
+  const benchmarkId = byId("benchmark-id").value.trim();
+  const benchmarkVersion = byId("benchmark-version").value.trim();
+  const configurationId = byId("configuration-id").value.trim();
+  const benchmarkFields = [benchmarkId, benchmarkVersion, configurationId];
+  if (benchmarkFields.some(Boolean) && !benchmarkFields.every(Boolean)) {
+    byId("run-status").textContent = "Enter the benchmark ID, manifest version, and configuration ID together.";
+    return;
+  }
   if (provider === evaluatorProvider && model === evaluatorModel) {
     byId("run-status").textContent = "Choose a distinct model identity for independent evaluation.";
     return;
@@ -328,6 +579,12 @@ async function startOptimization(event) {
         evaluator_provider: evaluatorProvider,
         evaluator_model: evaluatorModel,
         variants_per_photo: Number(byId("variant-count").value),
+        ...(benchmarkId ? {
+          benchmark_id: benchmarkId,
+          benchmark_version: Number(benchmarkVersion),
+          configuration_id: configurationId,
+          independent_generations: true,
+        } : {}),
       }),
     });
     renderRunStatus(response);
@@ -453,6 +710,11 @@ async function reviewCandidate(candidateId, decision) {
 }
 
 function handleCandidateAction(event) {
+  const blindButton = event.target.closest("button[data-blind-candidate]");
+  if (blindButton) {
+    startBlindReview(blindButton.dataset.blindCandidate);
+    return;
+  }
   const button = event.target.closest("button[data-review]");
   if (!button) return;
   reviewCandidate(button.dataset.candidateId, button.dataset.review);
@@ -478,6 +740,11 @@ byId("photo-files").addEventListener("change", () => {
 byId("upload-button").addEventListener("click", uploadPhotos);
 byId("optimization-form").addEventListener("submit", startOptimization);
 byId("candidate-list").addEventListener("click", handleCandidateAction);
+byId("reviewer-id").addEventListener("change", loadReviewerStatus);
+byId("blind-review").addEventListener("click", (event) => {
+  const button = event.target.closest("button[data-blind-winner]");
+  if (button) submitBlindPreference(button.dataset.blindWinner);
+});
 byId("portfolio-list").addEventListener("change", (event) => {
   const check = event.target.closest("input.portfolio-select");
   if (!check) return;
