@@ -14,3 +14,54 @@ jobs:
     uses: leweex95/portraitune/.github/workflows/governance.yml@74811ef72ca403449c297e38bb8cff71d10645bc
     with:
       governance_ref: 74811ef72ca403449c297e38bb8cff71d10645bc
+
+  behavioral:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout exact web revision
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Checkout compatible core revision
+        uses: actions/checkout@v4
+        with:
+          repository: leweex95/portraitune
+          ref: 42f08726fb405d0f3de5435e3639b8778948af15
+          path: core
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - name: Install locked core dependencies
+        run: uv sync --frozen --all-groups
+        working-directory: core
+
+      - name: Install locked web dependencies
+        run: npm ci
+
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Build and verify web/core workflow
+        run: npm run check
+        env:
+          CI: "true"
+          PORTRAITUNE_CORE_DIR: ${{ github.workspace }}/core
+
+      - name: Audit web dependencies
+        run: npm audit

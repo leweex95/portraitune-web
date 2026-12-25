@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta
+      name="portraitune-api"
+      content="http://127.0.0.1:8765/api/v1"
+    >
+    <meta name="theme-color" content="#f5f2ed">
+    <title>Portraitune — Photo review</title>
+    <link rel="stylesheet" href="/styles.css">
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="wordmark" href="/" aria-label="Portraitune home">portraitune<span>.</span></a>
+      <p class="local-badge"><span aria-hidden="true">●</span> Local workspace</p>
+    </header>
+
+    <main>
+      <section class="intro" aria-labelledby="page-title">
+        <p class="eyebrow">A considered first impression</p>
+        <h1 id="page-title">Your photos, <em>still you.</em></h1>
+        <p class="lede">
+          Review your original photographs, compare carefully bounded edits,
+          and choose a portfolio. Portraitune keeps originals private and asks
+          for your approval before a candidate enters the portfolio.
+        </p>
+        <p class="notice" id="api-status" role="status">Connecting to the local Portraitune core…</p>
+      </section>
+
+      <section class="panel" aria-labelledby="ingest-title">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">01 · Your originals</p>
+            <h2 id="ingest-title">Photo inventory</h2>
+          </div>
+          <span class="count" id="photo-count">0 photos</span>
+        </div>
+        <div class="upload-row">
+          <label class="file-picker" for="photo-files">Choose photographs</label>
+          <input
+            id="photo-files"
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            multiple
+          >
+          <button class="button button-primary" id="upload-button" type="button" disabled>
+            Add to private inventory
+          </button>
+        </div>
+        <p class="hint">
+          JPEG, PNG, or WebP · up to 20 photos · stored by the core outside this repository.
+          Photos are never included in the web build.
+        </p>
+        <div class="photo-grid" id="photo-grid" aria-live="polite"></div>
+      </section>
+
+      <section class="panel" aria-labelledby="optimize-title">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">02 · Bounded execution</p>
+            <h2 id="optimize-title">Review and optimize</h2>
+          </div>
+        </div>
+        <form id="optimization-form">
+          <fieldset>
+            <legend>Choose distinct generation and evaluation models</legend>
+            <div class="form-grid">
+              <label>
+                Generation provider
+                <select id="generation-provider" name="provider">
+                  <option value="openai">OpenAI</option>
+                  <option value="gemini">Gemini</option>
+                </select>
+              </label>
+              <label>
+                Generation model
+                <input id="generation-model" name="model" maxlength="200" required>
+              </label>
+              <label>
+                Evaluation provider
+                <select id="evaluation-provider" name="evaluator_provider">
+                  <option value="gemini">Gemini</option>
+                  <option value="openai">OpenAI</option>
+                </select>
+              </label>
+              <label>
+                Evaluation model
+                <input id="evaluation-model" name="evaluator_model" maxlength="200" required>
+              </label>
+              <label>
+                Independent variants per photo
+                <select id="variant-count" name="variants_per_photo">
+                  <option value="1">1 variant</option>
+                  <option value="2">2 variants</option>
+                  <option value="3">3 variants</option>
+                </select>
+              </label>
+            </div>
+          </fieldset>
+          <p class="notice notice-caution">
+            Provider calls remain blocked unless the core has explicit paid-inference
+            authorization and configured limits. No provider is silently substituted.
+            Ambiguous identity or authenticity evidence requires your review.
+          </p>
+          <button class="button button-primary" id="optimize-button" type="submit" disabled>
+            Start bounded optimization
+          </button>
+        </form>
+      </section>
+
+      <section class="panel" aria-labelledby="status-title">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">03 · Current run</p>
+            <h2 id="status-title">Execution status</h2>
+          </div>
+        </div>
+        <p id="run-status" role="status">No optimization started.</p>
+        <div id="run-report"></div>
+      </section>
+
+      <section class="panel" aria-labelledby="candidate-title">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">04 · Your decision</p>
+            <h2 id="candidate-title">Candidate review</h2>
+          </div>
+        </div>
+        <div id="candidate-list" class="candidate-list" aria-live="polite"></div>
+      </section>
+
+      <section class="panel" aria-labelledby="portfolio-title">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">05 · The final set</p>
+            <h2 id="portfolio-title">Portfolio</h2>
+          </div>
+        </div>
+        <p class="hint">Choose which photos to include and arrange their order. Changes are saved by the local core.</p>
+        <ol id="portfolio-list" class="portfolio-list"></ol>
+      </section>
+    </main>
+
+    <footer>
+      <p>Local-first by design. Originals remain immutable; no dating-outcome claims are made.</p>
+    </footer>
+    <div id="announcements" class="sr-only" aria-live="polite"></div>
+  </body>
+</html>
