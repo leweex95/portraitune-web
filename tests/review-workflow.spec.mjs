@@ -43,6 +43,13 @@ test("uploads, reviews, accepts, reorders, and selects photos using the core API
   await expect(page.locator("#run-status")).toContainText("completed", { timeout: 30_000 });
   await expect(page.locator(".candidate-card")).toHaveCount(2);
   await expect(page.locator(".candidate-card .pill").getByText("pending review")).toHaveCount(2);
+  for (const card of await page.locator(".candidate-card").all()) {
+    await expect(card.locator(".comparison figure")).toHaveCount(2);
+    await expect(card.locator(".comparison figcaption")).toHaveText(["Original", "Candidate"]);
+    await expect(card.locator(".evidence")).toContainText("Independent assessment:");
+  }
+  await expect(page.locator(".photo-meta").first()).toContainText("Suitability");
+  await expect(page.locator(".photo-meta").first()).toContainText("Plan:");
 
   const cards = await page.locator(".candidate-card").all();
   await cards[0].getByRole("button", { name: "Reject candidate" }).click();
