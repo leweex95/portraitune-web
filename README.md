@@ -32,4 +32,8 @@ npm run test:browser
 
 The browser suite starts the core's deterministic fixture API, not live
 providers. It exercises upload, human review, acceptance, portfolio ordering,
-and selection persistence. Paid inference remains disabled.
+and selection persistence. The evaluation workflow also submits pinned
+benchmark options, keeps automated assessments hidden until independent human
+labels are saved, supports reviewer-specific resume, and records randomized
+blind preferences. These UI tests use mocked responses and are not empirical
+human judgments. Paid inference remains disabled.
