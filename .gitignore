@@ -22,6 +22,8 @@ dist/
 build/
 .next/
 coverage/
+playwright-report/
+test-results/
 
 # Runtime and private data
 private-data/
@@ -49,6 +51,7 @@ temp/
 *.gif
 
 # Local tooling
+graphify-out/
 .idea/
 .vscode/
 .DS_Store
