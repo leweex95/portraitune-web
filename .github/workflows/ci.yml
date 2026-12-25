@@ -9,6 +9,6 @@ permissions:
 
 jobs:
   governance:
-    uses: leweex95/portraitune/.github/workflows/governance.yml@8888d8bb3642f041fe29ab09861cf3fadacb223a
+    uses: leweex95/portraitune/.github/workflows/governance.yml@74811ef72ca403449c297e38bb8cff71d10645bc
     with:
-      governance_ref: 8888d8bb3642f041fe29ab09861cf3fadacb223a
+      governance_ref: 74811ef72ca403449c297e38bb8cff71d10645bc
